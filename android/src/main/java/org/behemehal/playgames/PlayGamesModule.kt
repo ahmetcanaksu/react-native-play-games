@@ -28,6 +28,23 @@ import expo.modules.kotlin.modules.ModuleDefinition
  */
 private const val TAG = "PlayGames"
 
+/**
+ * PLAY GAMES ARAYUZLERI `startActivityForResult` ILE BASLATILMAK ZORUNDA.
+ *
+ * `startActivity` ile acilirsa ekran bir an baslar, Google'in kendi kodu
+ * durumu farkeder ve aninda kapanir. Logcat'te aciklamasi da var:
+ *
+ *   E PlayGamesServices[InGameUiChimeraActivity]:
+ *     Client UI activities must be started with startActivityForResult
+ *
+ * Disardan bakan icin bu "dugmeye basiyorum hicbir sey olmuyor" demektir —
+ * hicbir istisna atilmadigi icin hata da yakalanmaz. Sonucu KULLANMIYORUZ;
+ * yalnizca bu sart yuzunden istek kodu veriyoruz.
+ */
+private const val RC_ACHIEVEMENTS = 9801
+private const val RC_LEADERBOARD = 9802
+private const val RC_ALL_LEADERBOARDS = 9803
+
 class PlayGamesModule : Module() {
 
   /** `initialize` yalnizca BIR kez cagrilmali; tekrar cagirmak gereksiz is. */
@@ -191,7 +208,7 @@ class PlayGamesModule : Module() {
         val act = activity
         PlayGames.getAchievementsClient(act).achievementsIntent
           .addOnSuccessListener { intent ->
-            act.startActivity(intent)
+            act.startActivityForResult(intent, RC_ACHIEVEMENTS)
             promise.resolve(true)
           }
           .addOnFailureListener { e ->
@@ -225,7 +242,7 @@ class PlayGamesModule : Module() {
         val act = activity
         PlayGames.getLeaderboardsClient(act).getLeaderboardIntent(leaderboardId)
           .addOnSuccessListener { intent ->
-            act.startActivity(intent)
+            act.startActivityForResult(intent, RC_LEADERBOARD)
             promise.resolve(true)
           }
           .addOnFailureListener { e ->
@@ -243,7 +260,7 @@ class PlayGamesModule : Module() {
         val act = activity
         PlayGames.getLeaderboardsClient(act).allLeaderboardsIntent
           .addOnSuccessListener { intent ->
-            act.startActivity(intent)
+            act.startActivityForResult(intent, RC_ALL_LEADERBOARDS)
             promise.resolve(true)
           }
           .addOnFailureListener { e ->

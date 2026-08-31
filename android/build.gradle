@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'org.behemehal.playgames'
-version = '0.2.1'
+version = '0.2.2'
 
 android {
   namespace 'org.behemehal.playgames'
@@ -14,7 +14,7 @@ android {
     // `expo-module-gradle-plugin` ikisini de ZORUNLU tutuyor; yoksa
     // "android.defaultConfig.versionName is not defined" ile patlar.
     versionCode 1
-    versionName '0.2.1'
+    versionName '0.2.2'
   }
   lintOptions { abortOnError false }
 }
