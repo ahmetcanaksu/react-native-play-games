@@ -1,11 +1,13 @@
 package org.behemehal.playgames
 
 import android.app.Activity
+import android.util.Log
 import com.google.android.gms.games.AuthenticationResult
 import com.google.android.gms.games.PlayGames
 import com.google.android.gms.games.PlayGamesSdk
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -24,6 +26,8 @@ import expo.modules.kotlin.modules.ModuleDefinition
  * dener. `signIn()` yalnizca o sessiz deneme basarisiz olduysa (kullanici
  * reddetmisse) elle cagrilmak icindir.
  */
+private const val TAG = "PlayGames"
+
 class PlayGamesModule : Module() {
 
   /** `initialize` yalnizca BIR kez cagrilmali; tekrar cagirmak gereksiz is. */
@@ -32,6 +36,19 @@ class PlayGamesModule : Module() {
   private val activity: Activity
     get() = appContext.activityProvider?.currentActivity
       ?: throw CodedException("ERR_NO_ACTIVITY", "Etkin bir Activity yok (uygulama arka planda olabilir).", null)
+
+  /**
+   * Hatayi LOGCAT'e de yazar.
+   *
+   * JS sarmalayicisi hatalari bilerek yutuyor (oyun basarimlar yuzunden
+   * cokmemeli). Ama o zaman native taraf da sessiz kalirsa hicbir sey
+   * teshis edilemez — "dugmeye basiyorum, hicbir sey olmuyor" hatasi
+   * tam olarak boyle dogdu. Artik sebep her zaman logcat'te.
+   */
+  private fun rejectLogged(promise: Promise, e: CodedException) {
+    Log.e(TAG, "${e.code}: ${e.message}", e)
+    promise.reject(e)
+  }
 
   private fun ensureInit() {
     if (initialized) return
@@ -53,7 +70,7 @@ class PlayGamesModule : Module() {
         ensureInit()
         promise.resolve(true)
       } catch (e: Throwable) {
-        promise.reject(CodedException("ERR_INIT", e.message ?: "initialize basarisiz", e))
+        rejectLogged(promise, CodedException("ERR_INIT", e.message ?: "initialize basarisiz", e))
       }
     }
 
@@ -67,7 +84,7 @@ class PlayGamesModule : Module() {
             promise.resolve(ok)
           }
       } catch (e: Throwable) {
-        promise.reject(CodedException("ERR_AUTH_CHECK", e.message ?: "isAuthenticated basarisiz", e))
+        rejectLogged(promise, CodedException("ERR_AUTH_CHECK", e.message ?: "isAuthenticated basarisiz", e))
       }
     }
 
@@ -84,7 +101,7 @@ class PlayGamesModule : Module() {
             promise.resolve(task.isSuccessful && res?.isAuthenticated == true)
           }
       } catch (e: Throwable) {
-        promise.reject(CodedException("ERR_SIGN_IN", e.message ?: "signIn basarisiz", e))
+        rejectLogged(promise, CodedException("ERR_SIGN_IN", e.message ?: "signIn basarisiz", e))
       }
     }
 
@@ -102,7 +119,7 @@ class PlayGamesModule : Module() {
             }
           }
       } catch (e: Throwable) {
-        promise.reject(CodedException("ERR_PLAYER", e.message ?: "getPlayer basarisiz", e))
+        rejectLogged(promise, CodedException("ERR_PLAYER", e.message ?: "getPlayer basarisiz", e))
       }
     }
 
@@ -119,7 +136,7 @@ class PlayGamesModule : Module() {
         // `unlock` void doner; SDK cevrimdisiysa kuyruga alir ve sonra gonderir.
         promise.resolve(true)
       } catch (e: Throwable) {
-        promise.reject(CodedException("ERR_UNLOCK", e.message ?: "unlock basarisiz", e))
+        rejectLogged(promise, CodedException("ERR_UNLOCK", e.message ?: "unlock basarisiz", e))
       }
     }
 
@@ -130,7 +147,7 @@ class PlayGamesModule : Module() {
         PlayGames.getAchievementsClient(activity).increment(id, steps)
         promise.resolve(true)
       } catch (e: Throwable) {
-        promise.reject(CodedException("ERR_INCREMENT", e.message ?: "increment basarisiz", e))
+        rejectLogged(promise, CodedException("ERR_INCREMENT", e.message ?: "increment basarisiz", e))
       }
     }
 
@@ -152,7 +169,7 @@ class PlayGamesModule : Module() {
         PlayGames.getAchievementsClient(activity).setSteps(id, steps)
         promise.resolve(true)
       } catch (e: Throwable) {
-        promise.reject(CodedException("ERR_SET_STEPS", e.message ?: "setSteps basarisiz", e))
+        rejectLogged(promise, CodedException("ERR_SET_STEPS", e.message ?: "setSteps basarisiz", e))
       }
     }
 
@@ -163,7 +180,7 @@ class PlayGamesModule : Module() {
         PlayGames.getAchievementsClient(activity).reveal(id)
         promise.resolve(true)
       } catch (e: Throwable) {
-        promise.reject(CodedException("ERR_REVEAL", e.message ?: "reveal basarisiz", e))
+        rejectLogged(promise, CodedException("ERR_REVEAL", e.message ?: "reveal basarisiz", e))
       }
     }
 
@@ -178,12 +195,12 @@ class PlayGamesModule : Module() {
             promise.resolve(true)
           }
           .addOnFailureListener { e ->
-            promise.reject(CodedException("ERR_UI", e.message ?: "Basarim ekrani acilamadi", e))
+            rejectLogged(promise, CodedException("ERR_UI", e.message ?: "Basarim ekrani acilamadi", e))
           }
       } catch (e: Throwable) {
-        promise.reject(CodedException("ERR_UI", e.message ?: "Basarim ekrani acilamadi", e))
+        rejectLogged(promise, CodedException("ERR_UI", e.message ?: "Basarim ekrani acilamadi", e))
       }
-    }
+    }.runOnQueue(Queues.MAIN)
 
     // ── LIDER TABLOLARI ──────────────────────────────────────────────────────
 
@@ -197,7 +214,7 @@ class PlayGamesModule : Module() {
         PlayGames.getLeaderboardsClient(activity).submitScore(leaderboardId, score.toLong())
         promise.resolve(true)
       } catch (e: Throwable) {
-        promise.reject(CodedException("ERR_SUBMIT", e.message ?: "submitScore basarisiz", e))
+        rejectLogged(promise, CodedException("ERR_SUBMIT", e.message ?: "submitScore basarisiz", e))
       }
     }
 
@@ -212,12 +229,12 @@ class PlayGamesModule : Module() {
             promise.resolve(true)
           }
           .addOnFailureListener { e ->
-            promise.reject(CodedException("ERR_UI", e.message ?: "Lider tablosu acilamadi", e))
+            rejectLogged(promise, CodedException("ERR_UI", e.message ?: "Lider tablosu acilamadi", e))
           }
       } catch (e: Throwable) {
-        promise.reject(CodedException("ERR_UI", e.message ?: "Lider tablosu acilamadi", e))
+        rejectLogged(promise, CodedException("ERR_UI", e.message ?: "Lider tablosu acilamadi", e))
       }
-    }
+    }.runOnQueue(Queues.MAIN)
 
     /** Tum lider tablolarini listeleyen ekrani acar. */
     AsyncFunction("showAllLeaderboards") { promise: Promise ->
@@ -230,11 +247,11 @@ class PlayGamesModule : Module() {
             promise.resolve(true)
           }
           .addOnFailureListener { e ->
-            promise.reject(CodedException("ERR_UI", e.message ?: "Lider tablolari acilamadi", e))
+            rejectLogged(promise, CodedException("ERR_UI", e.message ?: "Lider tablolari acilamadi", e))
           }
       } catch (e: Throwable) {
-        promise.reject(CodedException("ERR_UI", e.message ?: "Lider tablolari acilamadi", e))
+        rejectLogged(promise, CodedException("ERR_UI", e.message ?: "Lider tablolari acilamadi", e))
       }
-    }
+    }.runOnQueue(Queues.MAIN)
   }
 }
