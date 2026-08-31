@@ -3,3 +3,4 @@ build/
 .gradle/
 *.log
 .DS_Store
+*.tgz
