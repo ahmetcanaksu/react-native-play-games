@@ -14,6 +14,7 @@ export interface PlayGamesNativeModule {
   getPlayer(): Promise<PlayGamesPlayer | null>;
   unlockAchievement(id: string): Promise<boolean>;
   incrementAchievement(id: string, steps: number): Promise<boolean>;
+  setStepsAchievement(id: string, steps: number): Promise<boolean>;
   revealAchievement(id: string): Promise<boolean>;
   showAchievements(): Promise<boolean>;
   submitScore(leaderboardId: string, score: number): Promise<boolean>;

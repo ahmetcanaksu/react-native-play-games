@@ -93,6 +93,19 @@ export function incrementAchievement(id: string, steps = 1): Promise<boolean> {
   return safe(() => native!.incrementAchievement(id, steps), false);
 }
 
+/**
+ * ADIMLI basarimin ilerlemesini MUTLAK olarak ayarlar.
+ *
+ * Oyun durumundan TURETILEN sayaclar icin dogru primitive budur.
+ * `incrementAchievement` mevcut degere EKLER; ayni bolumu tekrar kazanan
+ * oyuncuda sayaci sisirir. `setStepsAchievement` "su an tam olarak bu kadar"
+ * der, yani IDEMPOTENTtir — her acilista guvenle yeniden gonderilir.
+ * PGS daha kucuk bir degeri yok sayar, ilerleme geri gitmez.
+ */
+export function setStepsAchievement(id: string, steps: number): Promise<boolean> {
+  return safe(() => native!.setStepsAchievement(id, Math.max(0, Math.floor(steps))), false);
+}
+
 /** GIZLI basarimi gorunur yapar (acmadan). */
 export function revealAchievement(id: string): Promise<boolean> {
   return safe(() => native!.revealAchievement(id), false);

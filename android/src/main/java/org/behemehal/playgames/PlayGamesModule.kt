@@ -134,6 +134,28 @@ class PlayGamesModule : Module() {
       }
     }
 
+    /**
+     * ADIMLI basarimin ilerlemesini MUTLAK olarak ayarlar.
+     *
+     * `increment` ile farki kritik: increment MEVCUT degere ekler, dolayisiyla
+     * oyun durumundan TURETILEN bir sayac icin yanlistir — ayni bolumu ikinci
+     * kez kazanan oyuncuda sayac sisirilir. `setSteps` ise "su an tam olarak
+     * bu kadar" der, yani cagirmak IDEMPOTENTtir: her acilista guvenle
+     * yeniden gonderilebilir.
+     *
+     * PGS mevcut degerden KUCUK bir adim sayisini yok sayar; ilerleme geri
+     * gitmez.
+     */
+    AsyncFunction("setStepsAchievement") { id: String, steps: Int, promise: Promise ->
+      try {
+        ensureInit()
+        PlayGames.getAchievementsClient(activity).setSteps(id, steps)
+        promise.resolve(true)
+      } catch (e: Throwable) {
+        promise.reject(CodedException("ERR_SET_STEPS", e.message ?: "setSteps basarisiz", e))
+      }
+    }
+
     /** GIZLI basarimi gorunur yapar (ama acmaz). */
     AsyncFunction("revealAchievement") { id: String, promise: Promise ->
       try {
