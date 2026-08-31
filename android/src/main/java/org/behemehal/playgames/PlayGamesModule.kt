@@ -1,0 +1,218 @@
+package org.behemehal.playgames
+
+import android.app.Activity
+import com.google.android.gms.games.AuthenticationResult
+import com.google.android.gms.games.PlayGames
+import com.google.android.gms.games.PlayGamesSdk
+import expo.modules.kotlin.Promise
+import expo.modules.kotlin.exception.CodedException
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+
+/**
+ * Google Play Games Services — React Native / Expo koprusu (Android).
+ *
+ * ── TASARIM ─────────────────────────────────────────────────────────────────
+ * Her fonksiyon `Promise` dondurur ve HICBIRI cagiran tarafi cokertmez. Play
+ * Games kullanicinin cihazina, hesabina ve Play Console kurulumuna bagli;
+ * bunlarin herhangi biri eksikse dogru davranis "hata dondur", "coke" degil.
+ * Oyun, basarimlar calismasa da oynanabilir kalmali.
+ *
+ * ── SESSIZ GIRIS ────────────────────────────────────────────────────────────
+ * PGS v2'de acik bir "giris yap" dugmesi GEREKMEZ: `PlayGamesSdk.initialize()`
+ * cagrildiktan sonra SDK uygulama on plana gelince kendiliginden oturum acmayi
+ * dener. `signIn()` yalnizca o sessiz deneme basarisiz olduysa (kullanici
+ * reddetmisse) elle cagrilmak icindir.
+ */
+class PlayGamesModule : Module() {
+
+  /** `initialize` yalnizca BIR kez cagrilmali; tekrar cagirmak gereksiz is. */
+  private var initialized = false
+
+  private val activity: Activity
+    get() = appContext.activityProvider?.currentActivity
+      ?: throw CodedException("ERR_NO_ACTIVITY", "Etkin bir Activity yok (uygulama arka planda olabilir).", null)
+
+  private fun ensureInit() {
+    if (initialized) return
+    val ctx = appContext.reactContext
+      ?: throw CodedException("ERR_NO_CONTEXT", "React context hazir degil.", null)
+    PlayGamesSdk.initialize(ctx)
+    initialized = true
+  }
+
+  override fun definition() = ModuleDefinition {
+    Name("PlayGames")
+
+    /**
+     * SDK'yi hazirlar. Sessiz giris denemesini de bu tetikler, bu yuzden
+     * uygulama acilisinda bir kez cagirmak mantiklidir.
+     */
+    AsyncFunction("initialize") { promise: Promise ->
+      try {
+        ensureInit()
+        promise.resolve(true)
+      } catch (e: Throwable) {
+        promise.reject(CodedException("ERR_INIT", e.message ?: "initialize basarisiz", e))
+      }
+    }
+
+    /** Oyuncu su anda oturum acmis mi? */
+    AsyncFunction("isAuthenticated") { promise: Promise ->
+      try {
+        ensureInit()
+        PlayGames.getGamesSignInClient(activity).isAuthenticated
+          .addOnCompleteListener { task ->
+            val ok = task.isSuccessful && task.result?.isAuthenticated == true
+            promise.resolve(ok)
+          }
+      } catch (e: Throwable) {
+        promise.reject(CodedException("ERR_AUTH_CHECK", e.message ?: "isAuthenticated basarisiz", e))
+      }
+    }
+
+    /**
+     * ELLE giris. Sessiz deneme basarisiz olduysa kullanabilirsin.
+     * Kullanici reddederse `false` doner — bu bir HATA DEGIL, bir karardir.
+     */
+    AsyncFunction("signIn") { promise: Promise ->
+      try {
+        ensureInit()
+        PlayGames.getGamesSignInClient(activity).signIn()
+          .addOnCompleteListener { task ->
+            val res: AuthenticationResult? = task.result
+            promise.resolve(task.isSuccessful && res?.isAuthenticated == true)
+          }
+      } catch (e: Throwable) {
+        promise.reject(CodedException("ERR_SIGN_IN", e.message ?: "signIn basarisiz", e))
+      }
+    }
+
+    /** Oyuncu kimligi ve gorunen adi. Oturum yoksa `null`. */
+    AsyncFunction("getPlayer") { promise: Promise ->
+      try {
+        ensureInit()
+        PlayGames.getPlayersClient(activity).currentPlayer
+          .addOnCompleteListener { task ->
+            val p = task.result
+            if (!task.isSuccessful || p == null) {
+              promise.resolve(null)
+            } else {
+              promise.resolve(mapOf("id" to p.playerId, "displayName" to p.displayName))
+            }
+          }
+      } catch (e: Throwable) {
+        promise.reject(CodedException("ERR_PLAYER", e.message ?: "getPlayer basarisiz", e))
+      }
+    }
+
+    // ── BASARIMLAR ───────────────────────────────────────────────────────────
+
+    /**
+     * Basarimi acar. `id`, Play Console'da uretilen basarim kimligidir
+     * (gorunen ad DEGIL) — genelde "CgkI..." ile baslar.
+     */
+    AsyncFunction("unlockAchievement") { id: String, promise: Promise ->
+      try {
+        ensureInit()
+        PlayGames.getAchievementsClient(activity).unlock(id)
+        // `unlock` void doner; SDK cevrimdisiysa kuyruga alir ve sonra gonderir.
+        promise.resolve(true)
+      } catch (e: Throwable) {
+        promise.reject(CodedException("ERR_UNLOCK", e.message ?: "unlock basarisiz", e))
+      }
+    }
+
+    /** ADIMLI basarimi ilerletir (Play Console'da "incremental" olmali). */
+    AsyncFunction("incrementAchievement") { id: String, steps: Int, promise: Promise ->
+      try {
+        ensureInit()
+        PlayGames.getAchievementsClient(activity).increment(id, steps)
+        promise.resolve(true)
+      } catch (e: Throwable) {
+        promise.reject(CodedException("ERR_INCREMENT", e.message ?: "increment basarisiz", e))
+      }
+    }
+
+    /** GIZLI basarimi gorunur yapar (ama acmaz). */
+    AsyncFunction("revealAchievement") { id: String, promise: Promise ->
+      try {
+        ensureInit()
+        PlayGames.getAchievementsClient(activity).reveal(id)
+        promise.resolve(true)
+      } catch (e: Throwable) {
+        promise.reject(CodedException("ERR_REVEAL", e.message ?: "reveal basarisiz", e))
+      }
+    }
+
+    /** Google'in hazir basarim ekranini acar. */
+    AsyncFunction("showAchievements") { promise: Promise ->
+      try {
+        ensureInit()
+        val act = activity
+        PlayGames.getAchievementsClient(act).achievementsIntent
+          .addOnSuccessListener { intent ->
+            act.startActivity(intent)
+            promise.resolve(true)
+          }
+          .addOnFailureListener { e ->
+            promise.reject(CodedException("ERR_UI", e.message ?: "Basarim ekrani acilamadi", e))
+          }
+      } catch (e: Throwable) {
+        promise.reject(CodedException("ERR_UI", e.message ?: "Basarim ekrani acilamadi", e))
+      }
+    }
+
+    // ── LIDER TABLOLARI ──────────────────────────────────────────────────────
+
+    /**
+     * Skor gonderir. PGS skoru DAIMA Long'dur; sure tabanli tablolarda
+     * milisaniye, puan tabanlilarda ham puan beklenir.
+     */
+    AsyncFunction("submitScore") { leaderboardId: String, score: Double, promise: Promise ->
+      try {
+        ensureInit()
+        PlayGames.getLeaderboardsClient(activity).submitScore(leaderboardId, score.toLong())
+        promise.resolve(true)
+      } catch (e: Throwable) {
+        promise.reject(CodedException("ERR_SUBMIT", e.message ?: "submitScore basarisiz", e))
+      }
+    }
+
+    /** Tek bir lider tablosunu acar. */
+    AsyncFunction("showLeaderboard") { leaderboardId: String, promise: Promise ->
+      try {
+        ensureInit()
+        val act = activity
+        PlayGames.getLeaderboardsClient(act).getLeaderboardIntent(leaderboardId)
+          .addOnSuccessListener { intent ->
+            act.startActivity(intent)
+            promise.resolve(true)
+          }
+          .addOnFailureListener { e ->
+            promise.reject(CodedException("ERR_UI", e.message ?: "Lider tablosu acilamadi", e))
+          }
+      } catch (e: Throwable) {
+        promise.reject(CodedException("ERR_UI", e.message ?: "Lider tablosu acilamadi", e))
+      }
+    }
+
+    /** Tum lider tablolarini listeleyen ekrani acar. */
+    AsyncFunction("showAllLeaderboards") { promise: Promise ->
+      try {
+        ensureInit()
+        val act = activity
+        PlayGames.getLeaderboardsClient(act).allLeaderboardsIntent
+          .addOnSuccessListener { intent ->
+            act.startActivity(intent)
+            promise.resolve(true)
+          }
+          .addOnFailureListener { e ->
+            promise.reject(CodedException("ERR_UI", e.message ?: "Lider tablolari acilamadi", e))
+          }
+      } catch (e: Throwable) {
+        promise.reject(CodedException("ERR_UI", e.message ?: "Lider tablolari acilamadi", e))
+      }
+    }
+  }
+}

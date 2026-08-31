@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!--
+    APP_ID meta-data'si BILEREK burada DEGIL.
+    Her uygulamanin kendi Play Games proje kimligi var; kutuphane sabit bir
+    deger koyamaz. Config plugin (plugin/withPlayGames.js) onu tuketen
+    uygulamanin manifestine yazar.
+  -->
+</manifest>

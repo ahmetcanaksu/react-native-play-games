@@ -1,0 +1,25 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'org.behemehal.playgames'
+version = '0.1.0'
+
+android {
+  namespace 'org.behemehal.playgames'
+  defaultConfig {
+    // PGS v2 en az 23 ister.
+    minSdkVersion 23
+  }
+  lintOptions { abortOnError false }
+}
+
+dependencies {
+  /**
+   * play-services-games-v2 SAF JAVA'dir (AAR icinde hic `kotlin_module` yok).
+   * Bu yuzden AdMob'da yasanan "metadata 2.3 vs beklenen 2.1" Kotlin catismasi
+   * BURADA OLMAZ; projenin Kotlin surumunu yukseltmek gerekmez.
+   */
+  implementation 'com.google.android.gms:play-services-games-v2:22.0.0'
+}
