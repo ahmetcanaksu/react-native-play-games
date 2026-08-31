@@ -7,7 +7,7 @@
   "keywords": ["react-native", "expo", "android", "play-games", "achievements", "leaderboards"],
   "license": "MIT",
   "author": "Behemehal",
-  "repository": { "type": "git", "url": "https://github.com/behemehal/react-native-play-games" },
+  "repository": { "type": "git", "url": "https://github.com/ahmetcanaksu/react-native-play-games" },
   "files": ["src", "android", "plugin", "app.plugin.js", "expo-module.config.json", "README.md"],
   "peerDependencies": {
     "expo": "*",
