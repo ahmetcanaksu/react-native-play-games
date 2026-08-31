@@ -11,6 +11,10 @@ android {
   defaultConfig {
     // PGS v2 en az 23 ister.
     minSdkVersion 23
+    // `expo-module-gradle-plugin` ikisini de ZORUNLU tutuyor; yoksa
+    // "android.defaultConfig.versionName is not defined" ile patlar.
+    versionCode 1
+    versionName '0.1.0'
   }
   lintOptions { abortOnError false }
 }

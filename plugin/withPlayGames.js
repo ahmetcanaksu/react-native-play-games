@@ -18,7 +18,21 @@
  * Play Games SDK'si uygulama acilisinda KENDINI COKERTIR ve logcat'e
  * "Missing application ID" yazar. Yani sessiz bir hata degil, aninda gorulur.
  */
-const { withAndroidManifest, withStringsXml, AndroidConfig } = require('expo/config-plugins');
+/**
+ * `expo/config-plugins` normal bir npm kurulumunda tuketen projenin
+ * node_modules'undan cozulur. Ama kutuphane `file:`/`npm link` ile
+ * baglandiginda symlink'in ICINDEN cozulmeye calisilir ve orada node_modules
+ * olmadigi icin patlar. Yerel gelistirmeyi bozmamak icin `@expo/config-plugins`
+ * paketine de dusuyoruz — ikisi ayni API'yi verir.
+ */
+function loadConfigPlugins() {
+  try {
+    return require('expo/config-plugins');
+  } catch {
+    return require('@expo/config-plugins');
+  }
+}
+const { withAndroidManifest, withStringsXml, AndroidConfig } = loadConfigPlugins();
 
 const META_NAME = 'com.google.android.gms.games.APP_ID';
 const STRING_NAME = 'game_services_project_id';
